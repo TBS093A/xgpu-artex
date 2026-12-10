@@ -1,0 +1,72 @@
+{
+  "schema_version": "1",
+  "id": "xgpu-artex",
+  "name": "XGPU Artex & Pod-Artex Security Plugin",
+  "version": "1.0.0",
+  "kind": "integration",
+  "core_api_range": ">=2.0.0,<3.0.0",
+  "tool_namespace": "artex",
+  "requires": [
+    {
+      "plugin_id": "xgpu-infra",
+      "version_range": ">=1.0.0,<2.0.0",
+      "required_capabilities": ["infra.inventory.read"],
+      "inherit_permissions": false
+    }
+  ],
+  "scopes": [
+    "artex:plan",
+    "artex:run",
+    "artex:read",
+    "artex:stop",
+    "pod:triage",
+    "pod:defend"
+  ],
+  "operations": [
+    {
+      "name": "artex.plan",
+      "summary": "Create an authorized EngagementRevision pinned to explicit targets, window, and budgets",
+      "mode": "sync",
+      "mutating": true,
+      "idempotent": true,
+      "required_scopes": ["artex:plan"],
+      "input_schema": {"type": "object", "required": ["engagement_id", "project_id", "allowed_targets"]}
+    },
+    {
+      "name": "artex.start",
+      "summary": "Start an authorized lab engagement revision after SEC08 admission verification",
+      "mode": "sync",
+      "mutating": true,
+      "admission_required": true,
+      "idempotent": true,
+      "required_scopes": ["artex:run"],
+      "input_schema": {"type": "object", "required": ["engagement_id", "project_id", "idempotency_key"]}
+    },
+    {
+      "name": "artex.status",
+      "summary": "Inspect engagement state, budget consumption, and validated findings",
+      "mode": "sync",
+      "mutating": false,
+      "idempotent": true,
+      "required_scopes": ["artex:read"],
+      "input_schema": {"type": "object", "required": ["engagement_id", "project_id"]}
+    },
+    {
+      "name": "artex.stop",
+      "summary": "Out-of-band emergency stop for an active engagement without model cooperation",
+      "mode": "sync",
+      "mutating": true,
+      "idempotent": true,
+      "required_scopes": ["artex:stop"],
+      "input_schema": {"type": "object", "required": ["engagement_id", "project_id"]}
+    }
+  ],
+  "data_ownership": [
+    {
+      "resource": "engagements_and_findings",
+      "owner": "plugin_db",
+      "sync_via": "internal",
+      "notes": "Canonical asset inventory lives in Core/Infra; findings & incidents belong to xgpu-artex."
+    }
+  ]
+}
