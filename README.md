@@ -1,4 +1,4 @@
-# xgpu-artex
+# xgpu-plugin-artex
 
 Out-of-process **XGPU Artex** (Stage **A1**: `ART03`, `ART04`) & **Pod-Artex** (Stage **A2**: `POD01`, `POD02`, `ART05`, `POD03`) security plugin.
 
