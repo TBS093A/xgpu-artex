@@ -15,6 +15,8 @@ from xgpu_artex import __version__
 from xgpu_artex.delegation import (
     DelegationAuthError,
     extract_bearer_token,
+    is_delegation_secret_required,
+    require_delegation_secret_on_startup,
     resolve_delegation_secret,
     verify_delegation_token,
 )
@@ -46,6 +48,7 @@ def create_app(
     defense_controller: PodArtexDefenseController | None = None,
     delegation_secret: str | None = None,
 ) -> FastAPI:
+    require_delegation_secret_on_startup(delegation_secret)
     manifest_doc = load_manifest()
     eng = engagement_service or ArtexEngagementService()
     findings = findings_repo or FindingRepository()
@@ -72,6 +75,8 @@ def create_app(
     ) -> None:
         secret = resolve_delegation_secret(delegation_secret)
         if secret is None:
+            if is_delegation_secret_required():
+                raise HTTPException(status_code=503, detail="Delegation secret is required in production")
             return
         token = extract_bearer_token(authorization)
         if not token:
