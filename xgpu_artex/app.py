@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import secrets
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -17,6 +18,7 @@ from xgpu_artex.delegation import (
     DelegationAuthError,
     extract_bearer_token,
     is_delegation_secret_required,
+    is_insecure_dev_mode,
     require_delegation_secret_on_startup,
     resolve_delegation_secret,
     verify_delegation_token,
@@ -42,6 +44,25 @@ def load_manifest() -> dict[str, Any]:
     return json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
 
 
+def _configured_emitter_secret() -> str | None:
+    return (os.getenv("XGPU_ARTEX_EMITTER_SECRET") or "").strip() or None
+
+
+def _check_startup(delegation_secret: str | None) -> None:
+    """Fail closed: delegation secret and emitter secret are required unless the dev mode is explicit."""
+    require_delegation_secret_on_startup(delegation_secret)
+    if _configured_emitter_secret() is None and not is_insecure_dev_mode():
+        raise RuntimeError("XGPU_ARTEX_EMITTER_SECRET must be set (signs Pod-Artex telemetry events)")
+
+
+def _emitter_signing_secret() -> str:
+    """The configured emitter key, else an ephemeral per-process one (never a constant).
+
+    Without the variable the app only starts in the explicit dev mode (see ``_check_startup``).
+    """
+    return _configured_emitter_secret() or secrets.token_urlsafe(32)
+
+
 def create_app(
     *,
     engagement_service: ArtexEngagementService | None = None,
@@ -51,12 +72,12 @@ def create_app(
     _defer_startup_check: bool = False,
 ) -> FastAPI:
     if not _defer_startup_check:
-        require_delegation_secret_on_startup(delegation_secret)
+        _check_startup(delegation_secret)
     manifest_doc = load_manifest()
     eng = engagement_service or ArtexEngagementService()
     findings = findings_repo or FindingRepository()
     defense = defense_controller or PodArtexDefenseController(
-        emitter_signing_secret=os.getenv("XGPU_ARTEX_EMITTER_SECRET", "artex-default-emitter-secret"),
+        emitter_signing_secret=_emitter_signing_secret(),
         owned_resources=set(),
     )
 
@@ -67,7 +88,7 @@ def create_app(
 
     @asynccontextmanager
     async def _lifespan(_app: FastAPI):
-        require_delegation_secret_on_startup(delegation_secret)
+        _check_startup(delegation_secret)
         yield
 
     app = FastAPI(title="xgpu-artex", version=__version__, lifespan=_lifespan)

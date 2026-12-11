@@ -172,6 +172,10 @@ def test_production_startup_requires_delegation_secret(monkeypatch):
     with pytest.raises(RuntimeError, match="XGPU_DELEGATION_SECRET"), TestClient(deferred):
         pass
 
+    with pytest.raises(RuntimeError, match="XGPU_ARTEX_EMITTER_SECRET"):
+        create_app(delegation_secret="programmatic-secret")
+
+    monkeypatch.setenv("XGPU_ARTEX_EMITTER_SECRET", "emitter-secret")
     injected = create_app(delegation_secret="programmatic-secret")
     with TestClient(injected) as c:
         assert c.get("/health").status_code == 200
