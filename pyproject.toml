@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "xgpu-plugin-artex"
-version = "1.0.0"
+version = "1.1.0"
 description = "Out-of-process XGPU Artex & Pod-Artex security plugin: scoped lab engagements, findings/retest, shadow defense, TTL reactions & red/blue eval gates"
 requires-python = ">=3.11"
 dependencies = [
