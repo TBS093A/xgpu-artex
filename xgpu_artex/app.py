@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -47,8 +48,10 @@ def create_app(
     findings_repo: FindingRepository | None = None,
     defense_controller: PodArtexDefenseController | None = None,
     delegation_secret: str | None = None,
+    _defer_startup_check: bool = False,
 ) -> FastAPI:
-    require_delegation_secret_on_startup(delegation_secret)
+    if not _defer_startup_check:
+        require_delegation_secret_on_startup(delegation_secret)
     manifest_doc = load_manifest()
     eng = engagement_service or ArtexEngagementService()
     findings = findings_repo or FindingRepository()
@@ -62,7 +65,12 @@ def create_app(
         for op in manifest_doc.get("operations", [])
     }
 
-    app = FastAPI(title="xgpu-artex", version=__version__)
+    @asynccontextmanager
+    async def _lifespan(_app: FastAPI):
+        require_delegation_secret_on_startup(delegation_secret)
+        yield
+
+    app = FastAPI(title="xgpu-artex", version=__version__, lifespan=_lifespan)
     app.state.engagement_service = eng
     app.state.findings_repo = findings
     app.state.defense_controller = defense
@@ -272,4 +280,4 @@ def create_app(
     return app
 
 
-app = create_app()
+app = create_app(_defer_startup_check=True)
